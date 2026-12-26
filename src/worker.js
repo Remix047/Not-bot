@@ -33,6 +33,17 @@ async function verifyX(env,id,handle){
  try{const r=await q(env,'UPDATE users SET x=?,verified=1,points=points+? WHERE id=? AND x IS NULL',handle,XPTS,id).run();
   if(r.meta.changes)await credit(env,id);return true}catch{return false}}
 
+// Perfil de X: FxTwitter (gratis, no oficial) y, si existe X_BEARER_TOKEN, la API oficial (de pago)
+async function xProfile(env,h){
+ const get=async(url,headers)=>{try{const r=await fetch(url,{headers,signal:AbortSignal.timeout(6000)});
+   const j=await r.json().catch(()=>({}));if(!j.user&&!j.data)console.error('X lookup',r.status,url);return j}
+  catch(e){console.error('X lookup',e.message,url);return{}}};
+ for(const path of ['2/profile/','']){const u=(await get('https://api.fxtwitter.com/'+path+h,{'user-agent':'NOT-Comunidad-Bot (+https://noteligible.vip)'})).user;
+  if(u)return u;}
+ if(env.X_BEARER_TOKEN){const u=(await get(`https://api.x.com/2/users/by/username/${h}?user.fields=description,public_metrics`,{authorization:'Bearer '+env.X_BEARER_TOKEN})).data;
+  if(u)return{followers:u.public_metrics?.followers_count,description:u.description};}
+ return null}
+
 async function top(env){return (await q(env,'SELECT name,points,refs FROM users WHERE points>0 ORDER BY points DESC,id LIMIT 50').all()).results}
 
 async function sign(env,v){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -67,13 +78,12 @@ async function handle(env,up,origin){
   await credit(env,id);return home('👛 Wallet saved');}
  // acepta @usuario o el enlace del perfil (x.com/usuario)
  const h=data.match(/^(?:\/x\s+)?(?:@|(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?)([A-Za-z0-9_]{1,15})\/?(?:\?\S*)?$/i)?.[1]?.toLowerCase();
- if(!h&&!u.x&&/^[A-Za-z0-9_]{3,15}$/.test(data))return show(`Send your X username with @, like @${data}`);
+ if(!cb&&!h&&!u.x&&/^[A-Za-z0-9_]{3,15}$/.test(data))return show(`Send your X username with @, like @${data}`);
  if(h){const code='NOT-'+id;
   if(u.x)return home('Your X is already verified');
   if(await q(env,'SELECT 1 FROM users WHERE x=?',h).first())return show('That X account is already registered.');
   if(!await q(env,'UPDATE users SET tries=COALESCE(tries,0)+1 WHERE id=? AND COALESCE(tries,0)<20 RETURNING tries',id).first())return show('You reached the limit of 20 attempts.');
-  // FxTwitter: servicio público gratuito y no oficial
-  const d=(await fetch('https://api.fxtwitter.com/'+h,{headers:{'user-agent':'NOT-Comunidad-Bot'},signal:AbortSignal.timeout(10000)}).then(r=>r.json()).catch(()=>({}))).user;
+  const d=await xProfile(env,h);
   if(!d){await q(env,'UPDATE users SET tries=tries-1 WHERE id=?',id).run();return show('⚠️ I could not check that account. Check the username or try again later.',[back]);}
   const err=!(d.followers>=MINFOL)?`@${h} has ${d.followers??0} followers. You need ${MINFOL}+.`:!new RegExp(code+'(?![0-9])','i').test(d.description||'')?`I can’t see ${code} in the bio of @${h}. Save it, wait a few minutes and try again.`:'';
   if(err)return show('❌ '+err,[[btn('🔁 See instructions','x')],back]);
