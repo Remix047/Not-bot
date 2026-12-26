@@ -44,6 +44,28 @@ async function xProfile(env,h){
   if(u)return{followers:u.public_metrics?.followers_count,description:u.description};}
  return null}
 
+// Tareas de X: solo consultas gratis. PINNED_TWEET (variable en Cloudflare) = enlace o ID del tweet fijado
+const XUSER='noteligiblevip', XT={follow:50,repost:50,comment:40,quote:80}, wait=new Map();
+const pinned=env=>String(env.PINNED_TWEET||'').match(/(\d{10,20})(?!.*\d{10})/)?.[1];
+const taskKey=(env,t)=>t==='follow'?'follow':`${t}:${pinned(env)}`; // si cambias el tweet fijado, las tareas se renuevan
+
+async function fx(path){
+ try{const r=await fetch('https://api.fxtwitter.com/2/'+path,{headers:{'user-agent':'NOT-Comunidad-Bot (+https://noteligible.vip)'},signal:AbortSignal.timeout(8000)});
+  if(!r.ok){console.error('X lookup',r.status,path);return null}return await r.json()}
+ catch(e){console.error('X lookup',e.message,path);return null}}
+
+// true: está en la lista; false: no aparece; null: no se pudo consultar
+async function inList(path,handle){let cursor='';
+ for(let i=0;i<5;i++){const d=await fx(path+'?count=100'+(cursor&&'&cursor='+encodeURIComponent(cursor)));
+  if(!Array.isArray(d?.results))return null;
+  if(d.results.some(x=>x.screen_name?.toLowerCase()===handle))return true;
+  cursor=d.cursor?.bottom;if(!cursor||!d.results.length)break;}
+ return false}
+
+async function award(env,id,type,proof){
+ const r=await q(env,"INSERT OR IGNORE INTO done VALUES(?,?,'ok',?)",id,taskKey(env,type),proof).run();
+ if(r.meta.changes)await add(env,id,XT[type]);return !!r.meta.changes}
+
 async function top(env){return (await q(env,'SELECT name,points,refs FROM users WHERE points>0 ORDER BY points DESC,id LIMIT 50').all()).results}
 
 async function sign(env,v){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -77,6 +99,28 @@ async function handle(env,up,origin){
   try{await q(env,'UPDATE users SET wallet=? WHERE id=?',data.toLowerCase(),id).run()}catch{return home('⚠️ That wallet is already registered')}
   await credit(env,id);return home('👛 Wallet saved');}
  // acepta @usuario o el enlace del perfil (x.com/usuario)
+ const link=data.match(/^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter|fxtwitter)\.com\/[A-Za-z0-9_]+\/status\/(\d{2,20})(?:[\/?]\S*)?$/i)?.[1];
+ const tweetUrl=`https://x.com/${XUSER}/status/${pinned(env)}`;
+ if(data==='xc')return show(`💬 Comment +${XT.comment} · Quote +${XT.quote}\n\n1) Reply to or quote the pinned post\n2) Copy the link of YOUR reply or quote\n3) Paste it here`,[[{text:'➡️ Open post',url:tweetUrl}],[btn('⬅️ Tasks','tasks')]]);
+ if(data==='xf'||data==='xr'||link){
+  const again=[[btn('🎯 Tasks','tasks')],back];
+  if(!u.x)return show('Verify your X first.',[[btn('𝕏 Verify X','x')],back]);
+  const type=data==='xf'?'follow':data==='xr'?'repost':null;
+  if(type!=='follow'&&!pinned(env))return show('This task is not available yet.',again);
+  if(Date.now()-(wait.get(id)||0)<15000)return show('⏳ Wait 15 seconds and try again.',again);
+  wait.set(id,Date.now());
+  const fail='⚠️ I could not check X right now. Try again in a few minutes.';
+  if(type){const ok=await inList(type==='follow'?`profile/${u.x}/following`:`status/${pinned(env)}/reposts`,type==='follow'?XUSER:u.x);
+   if(ok===null)return show(fail,again);
+   if(!ok)return show(type==='follow'?`❌ I can’t see that you follow @${XUSER} yet.`:'❌ I can’t see your repost yet. Wait a minute and try again.',again);
+   return show(await award(env,id,type,u.x)?`✅ Done +${XT[type]}`:'Already completed.',again);}
+  const t=(await fx('status/'+link))?.status;
+  if(!t)return show(fail,again);
+  if(t.author?.screen_name?.toLowerCase()!==u.x)return show(`❌ That post is not from @${u.x}.`,again);
+  const got=[];
+  if(t.replying_to?.status===pinned(env)&&await award(env,id,'comment',link))got.push(`Comment +${XT.comment}`);
+  if(t.quote?.id===pinned(env)&&await award(env,id,'quote',link))got.push(`Quote +${XT.quote}`);
+  return show(got.length?'✅ '+got.join(' · '):'❌ It must be a new reply or quote of the pinned post.',again);}
  const raw=data.match(/^(?:\/x\s+)?(?:@|(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?)([A-Za-z0-9_]{1,15})\/?(?:\?\S*)?$/i)?.[1],h=raw?.toLowerCase(); // h: para la base de datos; raw: tal como se escribió
  if(!cb&&!h&&!u.x&&/^[A-Za-z0-9_]{3,15}$/.test(data))return show(`Send your X username with @, like @${data}`);
  if(h){const code='NOT-'+id;
@@ -99,6 +143,10 @@ async function handle(env,up,origin){
  if(data==='tasks'){const d=(await q(env,'SELECT task FROM done WHERE uid=?',id).all()).results.map(x=>x.task);
   const kb=[d.includes('join')?[btn('✅ Telegram','tasks')]:[{text:'➡️ Join Telegram',url:TASKS.join[2]},btn('✅ Verify','join')]];
   if(env.DISCORD_CLIENT_ID)kb.push(d.includes('discord')?[btn('✅ Discord','tasks')]:[{text:'➡️ Join Discord',url:'https://discord.com/invite/hY85WBTMr9'},{text:'✅ Verify',url:`${origin}/discord?u=${id}&s=${await sign(env,String(id))}`}]);
+  const row=(t,label,open,check)=>d.includes(taskKey(env,t))?[btn('✅ '+label,'tasks')]:[{text:`➡️ ${label} +${XT[t]}`,url:open},btn('✅ Verify',check)];
+  kb.push(row('follow','Follow on X','https://x.com/'+XUSER,'xf'));
+  if(pinned(env)){const post=`https://x.com/${XUSER}/status/${pinned(env)}`;
+   kb.push(row('repost','Repost',post,'xr'),row('comment','Comment',post,'xc'),row('quote','Quote',post,'xc'));}
   return show('🎯 Tasks\n\n1) Tap ➡️ and join\n2) Tap ✅ to verify\n\nTelegram +100 · Discord +100',[...kb,back]);}
  return home();}
 
