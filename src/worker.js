@@ -77,13 +77,13 @@ async function handle(env,up,origin){
   try{await q(env,'UPDATE users SET wallet=? WHERE id=?',data.toLowerCase(),id).run()}catch{return home('⚠️ That wallet is already registered')}
   await credit(env,id);return home('👛 Wallet saved');}
  // acepta @usuario o el enlace del perfil (x.com/usuario)
- const h=data.match(/^(?:\/x\s+)?(?:@|(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?)([A-Za-z0-9_]{1,15})\/?(?:\?\S*)?$/i)?.[1]?.toLowerCase();
+ const raw=data.match(/^(?:\/x\s+)?(?:@|(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?)([A-Za-z0-9_]{1,15})\/?(?:\?\S*)?$/i)?.[1],h=raw?.toLowerCase(); // h: para la base de datos; raw: tal como se escribió
  if(!cb&&!h&&!u.x&&/^[A-Za-z0-9_]{3,15}$/.test(data))return show(`Send your X username with @, like @${data}`);
  if(h){const code='NOT-'+id;
   if(u.x)return home('Your X is already verified');
   if(await q(env,'SELECT 1 FROM users WHERE x=?',h).first())return show('That X account is already registered.');
   if(!await q(env,'UPDATE users SET tries=COALESCE(tries,0)+1 WHERE id=? AND COALESCE(tries,0)<20 RETURNING tries',id).first())return show('You reached the limit of 20 attempts.');
-  const d=await xProfile(env,h);
+  let d=await xProfile(env,raw);if(!d&&raw!==h)d=await xProfile(env,h);
   if(!d){await q(env,'UPDATE users SET tries=tries-1 WHERE id=?',id).run();return show('⚠️ I could not check that account. Check the username or try again later.',[back]);}
   const err=!(d.followers>=MINFOL)?`@${h} has ${d.followers??0} followers. You need ${MINFOL}+.`:!new RegExp(code+'(?![0-9])','i').test(d.description||'')?`I can’t see ${code} in the bio of @${h}. Save it, wait a few minutes and try again.`:'';
   if(err)return show('❌ '+err,[[btn('🔁 See instructions','x')],back]);
