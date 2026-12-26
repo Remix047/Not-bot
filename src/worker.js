@@ -4,9 +4,9 @@ const SITE='https://noteligible.vip/comunidad.html';
 const TASKS={join:['Telegram',100,'https://t.me/noteligiblerewards'],discord:['Discord',100]};
 const IMG='https://noteligible.vip/assets/coin.png';
 const bar=(v,max)=>{const n=Math.min(10,Math.floor(v/max*10));return '🟩'.repeat(n)+'⬜'.repeat(10-n)};
-const btn=(text,d)=>({text,callback_data:d}), back=[btn('⬅️ Inicio','home')];
+const btn=(text,d)=>({text,callback_data:d}), back=[btn('⬅️ Home','home')];
 const BONUS={5:250,20:1000,50:3000};
-const LEVELS=[[5000,'👑 Leyenda'],[2000,'🐋 Ballena'],[800,'🌴 Trepador'],[200,'🦥 Perezoso'],[0,'🥚 Recién nacido']];
+const LEVELS=[[5000,'👑 Legend'],[2000,'🐋 Whale'],[800,'🌴 Climber'],[200,'🦥 Sloth'],[0,'🥚 Newborn']];
 const level=p=>LEVELS.find(l=>p>=l[0])[1];
 const SCHEMA=[`CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT,wallet TEXT UNIQUE,ref INTEGER,points INTEGER DEFAULT 0,refs INTEGER DEFAULT 0,verified INTEGER DEFAULT 0,counted INTEGER DEFAULT 0,streak INTEGER DEFAULT 0,last_day TEXT DEFAULT '')`,
 `CREATE INDEX IF NOT EXISTS i_points ON users(points DESC)`,
@@ -24,7 +24,7 @@ async function credit(env,id){ // el referido cuenta solo si está verificado y 
  const up=await q(env,'UPDATE users SET refs=refs+1 WHERE id=? AND refs<? RETURNING refs,ref',u.ref,MAXREF).first(); if(!up)return;
  const pts=100+(BONUS[up.refs]||0); await add(env,u.ref,pts);
  if(up.ref)await add(env,up.ref,10); // rama del árbol: 2.º nivel
- await send(env,u.ref,`🌴 ¡Nueva rama en tu árbol! +${pts} puntos (${up.refs} referidos)`);}
+ await send(env,u.ref,`🌴 New branch on your tree! +${pts} points (${up.refs} referrals)`);}
 
 const EXTRA=['ALTER TABLE users ADD COLUMN x TEXT','ALTER TABLE users ADD COLUMN tries INTEGER DEFAULT 0','CREATE UNIQUE INDEX IF NOT EXISTS i_x ON users(x)'];
 
@@ -49,62 +49,62 @@ async function handle(env,up,origin){
  if(cb)await tg(env,'answerCallbackQuery',{callback_query_id:cb.id});
  let u=await user(env,id);
  if(!u){const ref=+(data.match(/^\/start (\d+)$/)?.[1]||0);
-  await q(env,'INSERT OR IGNORE INTO users(id,name,ref) VALUES(?,?,?)',id,String(from.first_name||'Perezoso').slice(0,24),ref!==id&&await user(env,ref)?ref:null).run();}
+  await q(env,'INSERT OR IGNORE INTO users(id,name,ref) VALUES(?,?,?)',id,String(from.first_name||'Sloth').slice(0,24),ref!==id&&await user(env,ref)?ref:null).run();}
  const show=async(t,kb=[back])=>screen(env,id,t,kb,cb&&m.message_id);
  const home=async note=>{u=await user(env,id);const d=Math.max(0,Math.ceil((END-Date.now())/864e5));
-  return show(`${note?note+'\n\n':''}🦥 ${u.name} · ${level(u.points)}\n⭐ ${u.points} puntos · 🤝 ${u.refs} referidos\n${bar(u.points,MIN)} mínimo ${MIN}\n\n${u.verified?'✅':'1️⃣'} Verifica tu X\n${u.wallet?'✅':'2️⃣'} Añade tu wallet\n3️⃣ Haz tareas e invita\n\n⏳ Quedan ${d} días · Bolsa: 5.000.000 NOT`,
-  [[btn(u.verified?'✅ X':'𝕏 Verificar X','x'),btn(u.wallet?'✅ Wallet':'👛 Wallet','wallet')],[btn('🎯 Tareas','tasks'),btn('🔥 Diario','daily')],[btn('🤝 Invitar','ref'),btn('🏆 Ranking','top')],[{text:'🌐 Web',url:SITE}]])};
+  return show(`${note?note+'\n\n':''}🦥 ${u.name} · ${level(u.points)}\n⭐ ${u.points} points · 🤝 ${u.refs} referrals\n${bar(u.points,MIN)} minimum ${MIN}\n\n${u.verified?'✅':'1️⃣'} Verify your X\n${u.wallet?'✅':'2️⃣'} Add your wallet\n3️⃣ Do tasks and invite\n\n⏳ ${d} days left · Pool: 5,000,000 NOT`,
+  [[btn(u.verified?'✅ X':'𝕏 Verify X','x'),btn(u.wallet?'✅ Wallet':'👛 Wallet','wallet')],[btn('🎯 Tasks','tasks'),btn('🔥 Daily','daily')],[btn('🤝 Invite','ref'),btn('🏆 Leaderboard','top')],[{text:'🌐 Web',url:SITE}]])};
  if(data==='top'){const t=await top(env),p=await q(env,'SELECT COUNT(*)+1 n FROM users WHERE points>?',u?.points??0).first();
-  return show('🏆 Ranking\n\n'+t.slice(0,10).map((x,i)=>`${['🥇','🥈','🥉'][i]||i+1+'.'} ${x.name} — ${x.points}`).join('\n')+`\n\nTu puesto: #${p.n}`);}
+  return show('🏆 Leaderboard\n\n'+t.slice(0,10).map((x,i)=>`${['🥇','🥈','🥉'][i]||i+1+'.'} ${x.name} — ${x.points}`).join('\n')+`\n\nYour rank: #${p.n}`);}
  u=await user(env,id);
  if(data==='ref'){const link=`https://t.me/${env.BOT_NAME}?start=${id}`,next=Object.keys(BONUS).find(n=>n>u.refs);
-  return show(`🌳 Tu árbol del perezoso\n${'🍃'.repeat(Math.min(u.refs,20))||'🌱'}\n\n+100 por amigo con X y wallet\n+10 cuando tus amigos invitan\n${next?`🎁 +${BONUS[next]} al llegar a ${next}\n${bar(u.refs,next)}`:'👑 Todos los bonos'}\n\n${link}`,[[{text:'📤 Compartir',url:'https://t.me/share/url?url='+encodeURIComponent(link)}],back]);}
- if(Date.now()>END)return show('⏰ Campaña cerrada. Entrega antes del 31 de marzo de 2027.');
- if(data==='x')return show(u.x?`✅ X verificado: @${u.x}`:`𝕏 Verifica tu cuenta (${MINFOL}+ seguidores)\n\n1) Pon NOT-${id} en tu bio\n2) Escribe aquí tu usuario con @`,[[{text:'✏️ Editar mi bio',url:'https://x.com/settings/profile'}],back]);
- if(data==='wallet')return show(`👛 ${u.wallet?'Wallet actual: '+u.wallet+'\n\nPara cambiarla, pega':'Pega'} aquí tu dirección de Base (0x...).\nNunca envíes tu frase semilla.`);
+  return show(`🌳 Your sloth tree\n${'🍃'.repeat(Math.min(u.refs,20))||'🌱'}\n\n+100 per friend with X and wallet\n+10 when your friends invite\n${next?`🎁 +${BONUS[next]} when you reach ${next}\n${bar(u.refs,next)}`:'👑 All bonuses unlocked'}\n\n${link}`,[[{text:'📤 Share',url:'https://t.me/share/url?url='+encodeURIComponent(link)}],back]);}
+ if(Date.now()>END)return show('⏰ Campaign closed. Distribution before March 31, 2027.');
+ if(data==='x')return show(u.x?`✅ X verified: @${u.x}`:`𝕏 Verify your account (${MINFOL}+ followers)\n\n1) Add NOT-${id} to your bio\n2) Send your username here with @`,[[{text:'✏️ Edit my bio',url:'https://x.com/settings/profile'}],back]);
+ if(data==='wallet')return show(`👛 ${u.wallet?'Current wallet: '+u.wallet+'\n\nTo change it, paste':'Paste'} your Base address here (0x...).\nNever send your seed phrase.`);
  if(/^0x[0-9a-fA-F]{40}$/.test(data)){
-  try{await q(env,'UPDATE users SET wallet=? WHERE id=?',data.toLowerCase(),id).run()}catch{return home('⚠️ Esa wallet ya está registrada')}
-  await credit(env,id);return home('👛 Wallet guardada');}
+  try{await q(env,'UPDATE users SET wallet=? WHERE id=?',data.toLowerCase(),id).run()}catch{return home('⚠️ That wallet is already registered')}
+  await credit(env,id);return home('👛 Wallet saved');}
  const h=data.match(/^(?:\/x\s+)?@([A-Za-z0-9_]{1,15})$/)?.[1]?.toLowerCase();
  if(h){const code='NOT-'+id;
-  if(u.x)return home('Tu X ya está verificado');
-  if(await q(env,'SELECT 1 FROM users WHERE x=?',h).first())return show('Esa cuenta de X ya está registrada.');
-  if(!await q(env,'UPDATE users SET tries=COALESCE(tries,0)+1 WHERE id=? AND COALESCE(tries,0)<20 RETURNING tries',id).first())return show('Alcanzaste el límite de 20 intentos.');
+  if(u.x)return home('Your X is already verified');
+  if(await q(env,'SELECT 1 FROM users WHERE x=?',h).first())return show('That X account is already registered.');
+  if(!await q(env,'UPDATE users SET tries=COALESCE(tries,0)+1 WHERE id=? AND COALESCE(tries,0)<20 RETURNING tries',id).first())return show('You reached the limit of 20 attempts.');
   // FxTwitter: servicio público gratuito y no oficial
   const d=(await fetch('https://api.fxtwitter.com/'+h,{headers:{'user-agent':'NOT-Comunidad-Bot'},signal:AbortSignal.timeout(10000)}).then(r=>r.json()).catch(()=>({}))).user;
-  if(!d){await q(env,'UPDATE users SET tries=tries-1 WHERE id=?',id).run();return show('⚠️ No pude consultar esa cuenta. Revisa el usuario o inténtalo más tarde.',[back]);}
-  const err=!(d.followers>=MINFOL)?`Necesitas ${MINFOL}+ seguidores.`:!new RegExp(code+'(?![0-9])').test(d.description||'')?`No veo ${code} en tu bio.`:'';
-  if(err)return show('❌ '+err,[[btn('🔁 Ver instrucciones','x')],back]);
-  return home(await verifyX(env,id,h)?`✅ X verificado +${XPTS}`:'Esa cuenta ya está registrada');}
+  if(!d){await q(env,'UPDATE users SET tries=tries-1 WHERE id=?',id).run();return show('⚠️ I could not check that account. Check the username or try again later.',[back]);}
+  const err=!(d.followers>=MINFOL)?`You need ${MINFOL}+ followers.`:!new RegExp(code+'(?![0-9])').test(d.description||'')?`I can’t see ${code} in your bio.`:'';
+  if(err)return show('❌ '+err,[[btn('🔁 See instructions','x')],back]);
+  return home(await verifyX(env,id,h)?`✅ X verified +${XPTS}`:'That account is already registered');}
  if(data==='daily'){const day=new Date().toISOString().slice(0,10),prev=new Date(Date.now()-864e5).toISOString().slice(0,10);
   const r=await q(env,'UPDATE users SET streak=CASE WHEN last_day=? THEN streak+1 ELSE 1 END,last_day=? WHERE id=? AND last_day<>? AND verified=1 RETURNING streak',prev,day,id,day).first();
-  if(!r)return home(u.verified?'Ya reclamaste hoy':'Primero verifica tu X');
-  const pts=Math.min(r.streak,7)*5;await add(env,id,pts);return home(`🔥 Día ${r.streak}: +${pts}`);}
+  if(!r)return home(u.verified?'Already claimed today':'Verify your X first');
+  const pts=Math.min(r.streak,7)*5;await add(env,id,pts);return home(`🔥 Day ${r.streak}: +${pts}`);}
  if(data==='join'){const c=await tg(env,'getChatMember',{chat_id:env.GROUP,user_id:id}),st=c.result;
-  if(!(c.ok&&(['creator','administrator','member'].includes(st.status)||st.is_member)))return show('Aún no te veo en el grupo. Únete y vuelve a verificar.',[[{text:'➡️ Unirme',url:TASKS.join[2]},btn('✅ Verificar','join')],back]);
+  if(!(c.ok&&(['creator','administrator','member'].includes(st.status)||st.is_member)))return show('I can’t see you in the group yet. Join and verify again.',[[{text:'➡️ Join',url:TASKS.join[2]},btn('✅ Verify','join')],back]);
   const r=await q(env,"INSERT OR IGNORE INTO done VALUES(?,'join','ok','')",id).run();if(r.meta.changes)await add(env,id,TASKS.join[1]);
-  return home('✅ Telegram completado');}
+  return home('✅ Telegram completed');}
  if(data==='tasks'){const d=(await q(env,'SELECT task FROM done WHERE uid=?',id).all()).results.map(x=>x.task);
-  const kb=[d.includes('join')?[btn('✅ Telegram','tasks')]:[{text:'➡️ Unirme a Telegram',url:TASKS.join[2]},btn('✅ Verificar','join')]];
-  if(env.DISCORD_CLIENT_ID)kb.push(d.includes('discord')?[btn('✅ Discord','tasks')]:[{text:'➡️ Entrar a Discord',url:'https://discord.com/invite/hY85WBTMr9'},{text:'✅ Verificar',url:`${origin}/discord?u=${id}&s=${await sign(env,String(id))}`}]);
-  return show('🎯 Tareas\n\n1) Toca ➡️ y únete\n2) Toca ✅ para verificar\n\nTelegram +100 · Discord +100',[...kb,back]);}
+  const kb=[d.includes('join')?[btn('✅ Telegram','tasks')]:[{text:'➡️ Join Telegram',url:TASKS.join[2]},btn('✅ Verify','join')]];
+  if(env.DISCORD_CLIENT_ID)kb.push(d.includes('discord')?[btn('✅ Discord','tasks')]:[{text:'➡️ Join Discord',url:'https://discord.com/invite/hY85WBTMr9'},{text:'✅ Verify',url:`${origin}/discord?u=${id}&s=${await sign(env,String(id))}`}]);
+  return show('🎯 Tasks\n\n1) Tap ➡️ and join\n2) Tap ✅ to verify\n\nTelegram +100 · Discord +100',[...kb,back]);}
  return home();}
 
 async function discord(env,url){
  const redirect=url.origin+'/discord/callback', page=t=>new Response(t,{headers:{'content-type':'text/plain;charset=utf-8'}});
  if(url.pathname==='/discord'){const u=url.searchParams.get('u')||'',s=url.searchParams.get('s');
-  if(s!==await sign(env,u))return page('Enlace no válido');
+  if(s!==await sign(env,u))return page('Invalid link');
   return Response.redirect('https://discord.com/oauth2/authorize?'+new URLSearchParams({client_id:env.DISCORD_CLIENT_ID,response_type:'code',scope:'identify guilds',redirect_uri:redirect,state:u+'.'+s}),302);}
  const [u,s]=(url.searchParams.get('state')||'').split('.'),code=url.searchParams.get('code');
- if(!code||s!==await sign(env,u||''))return page('Enlace no válido');
+ if(!code||s!==await sign(env,u||''))return page('Invalid link');
  const t=await (await fetch('https://discord.com/api/oauth2/token',{method:'POST',body:new URLSearchParams({client_id:env.DISCORD_CLIENT_ID,client_secret:env.DISCORD_CLIENT_SECRET,grant_type:'authorization_code',code,redirect_uri:redirect})})).json();
  const get=p=>fetch('https://discord.com/api/users/@me'+p,{headers:{authorization:'Bearer '+t.access_token}}).then(r=>r.json());
  const me=await get(''),guilds=await get('/guilds');
- if(!me.id||!Array.isArray(guilds)||!guilds.some(g=>g.id===env.GUILD_ID))return page('Primero únete al Discord y vuelve a verificar.');
- if(await q(env,"SELECT 1 FROM done WHERE task='discord' AND proof=?",me.id).first())return page('Esa cuenta de Discord ya fue usada.');
+ if(!me.id||!Array.isArray(guilds)||!guilds.some(g=>g.id===env.GUILD_ID))return page('Join the Discord first, then verify again.');
+ if(await q(env,"SELECT 1 FROM done WHERE task='discord' AND proof=?",me.id).first())return page('That Discord account was already used.');
  const r=await q(env,"INSERT OR IGNORE INTO done VALUES(?,'discord','ok',?)",+u,me.id).run();
- if(r.meta.changes){await add(env,+u,TASKS.discord[1]);await send(env,+u,`✅ Discord verificado +${TASKS.discord[1]}`);}
- return page('✅ Verificado. Vuelve a Telegram.');}
+ if(r.meta.changes){await add(env,+u,TASKS.discord[1]);await send(env,+u,`✅ Discord verified +${TASKS.discord[1]}`);}
+ return page('✅ Verified. Go back to Telegram.');}
 
 export default{async fetch(req,env){
  const url=new URL(req.url),key=url.searchParams.get('key'),auth=env.ADMIN_KEY&&key===env.ADMIN_KEY;
@@ -121,4 +121,4 @@ export default{async fetch(req,env){
  if(url.pathname==='/export.csv'&&auth){const rows=(await q(env,'SELECT wallet,points FROM users WHERE verified=1 AND wallet IS NOT NULL AND points>=? ORDER BY points DESC',MIN).all()).results;
   const total=rows.reduce((s,r)=>s+r.points,0);
   return new Response('wallet,points,not\n'+rows.map(r=>`${r.wallet},${r.points},${Math.min(CAP,Math.floor(POOL*r.points/total))}`).join('\n'),{headers:{'content-type':'text/csv'}});}
- return new Response('NOT bot activo 🦥');}};
+ return new Response('NOT bot is running 🦥');}};
