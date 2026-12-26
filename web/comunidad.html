@@ -1,0 +1,19 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>$NOT · Comunidad</title><style>
+body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at 20% 0,#4a1d96,#06020f 55%);color:#fff;text-align:center;min-height:100vh}
+main{max-width:620px;margin:auto;padding:24px 16px}h1{font-size:clamp(2rem,8vw,3.4rem);margin:.3em 0;color:#c4ff00}
+a.b{display:inline-block;background:#c4ff00;color:#12003a;padding:14px 28px;border-radius:99px;font-weight:800;text-decoration:none}
+#t{font-size:1.6rem;font-weight:700;color:#ff2e93;margin:18px}li{display:flex;gap:10px;background:#ffffff10;margin:6px 0;padding:12px;border-radius:14px;text-align:left}li b{margin-left:auto}ol{padding:0}</style></head><body><main>
+<a href="/" style="color:#aaa">← noteligible.vip</a><h1>5.000.000 NOT<br>para la comunidad</h1>
+<p>Completa tareas, invita amigos y sube en el ranking. Tu parte depende de tus puntos.</p><div id="t"></div>
+<a class="b" id="go" href="https://t.me/noteligiblexyz">🦥 Participar en Telegram</a>
+<p id="s"></p><h2>🏆 Top 50</h2><ol id="l">Cargando…</ol>
+<p><small>Reparto antes del 31 de marzo de 2027. Requiere cuenta de X con al menos 100 seguidores. Mínimo 200 puntos, máximo 50.000 NOT por persona. $NOT es un token meme sin promesa de valor.</small></p></main><script>
+const API='https://TU-WORKER.workers.dev/api/top',$=i=>document.getElementById(i);
+let end=Date.parse('2027-02-28T23:59:59Z');
+const tick=()=>{const s=Math.max(0,(end-Date.now())/1000|0);$('t').textContent=s?`⏳ ${s/86400|0}d ${s/3600%24|0}h ${s/60%60|0}m ${s%60}s`:'Campaña cerrada'};tick();setInterval(tick,1000);
+async function load(){try{const d=await(await fetch(API)).json();if(d.bot)$('go').href='https://t.me/'+d.bot;
+$('s').textContent=`${d.users} participantes · ${d.points.toLocaleString('es')} puntos`;
+$('l').replaceChildren(...d.top.map((u,i)=>{const li=document.createElement('li'),n=document.createElement('span'),p=document.createElement('b');n.textContent=`${['🥇','🥈','🥉'][i]||i+1+'.'} ${u.name}`;p.textContent=u.points+' pts';li.append(n,p);return li}))}
+catch{if(!$('l').querySelector('li'))$('l').textContent='Ranking no disponible por ahora.'}}
+load();setInterval(load,60000);
+</script></body></html>

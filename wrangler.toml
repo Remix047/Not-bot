@@ -1,0 +1,9 @@
+name = "not-bot"
+main = "src/worker.js"
+keep_vars = true
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "not-bot"
+database_id = "5a0cf54f-b69d-4998-94f5-f9236e064b89"
