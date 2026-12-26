@@ -1,7 +1,7 @@
 const END=Date.parse('2027-02-28T23:59:59Z'), POOL=5000000, MIN=200, CAP=50000, MAXREF=100, MINFOL=100, XPTS=100;
 const SITE='https://noteligible.vip/comunidad.html';
 // id: [título, puntos, enlace, 'auto' | 'manual']
-const TASKS={join:['Telegram',100,'https://t.me/noteligiblexyz'],discord:['Discord',100]};
+const TASKS={join:['Telegram',100,'https://t.me/noteligiblerewards'],discord:['Discord',100]};
 const IMG='https://noteligible.vip/assets/coin.png';
 const bar=(v,max)=>{const n=Math.min(10,Math.floor(v/max*10));return '🟩'.repeat(n)+'⬜'.repeat(10-n)};
 const btn=(text,d)=>({text,callback_data:d}), back=[btn('⬅️ Inicio','home')];
