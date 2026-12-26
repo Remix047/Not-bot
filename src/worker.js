@@ -65,7 +65,9 @@ async function handle(env,up,origin){
  if(/^0x[0-9a-fA-F]{40}$/.test(data)){
   try{await q(env,'UPDATE users SET wallet=? WHERE id=?',data.toLowerCase(),id).run()}catch{return home('⚠️ That wallet is already registered')}
   await credit(env,id);return home('👛 Wallet saved');}
- const h=data.match(/^(?:\/x\s+)?@([A-Za-z0-9_]{1,15})$/)?.[1]?.toLowerCase();
+ // acepta @usuario o el enlace del perfil (x.com/usuario)
+ const h=data.match(/^(?:\/x\s+)?(?:@|(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/@?)([A-Za-z0-9_]{1,15})\/?(?:\?\S*)?$/i)?.[1]?.toLowerCase();
+ if(!h&&!u.x&&/^[A-Za-z0-9_]{3,15}$/.test(data))return show(`Send your X username with @, like @${data}`);
  if(h){const code='NOT-'+id;
   if(u.x)return home('Your X is already verified');
   if(await q(env,'SELECT 1 FROM users WHERE x=?',h).first())return show('That X account is already registered.');
@@ -73,7 +75,7 @@ async function handle(env,up,origin){
   // FxTwitter: servicio público gratuito y no oficial
   const d=(await fetch('https://api.fxtwitter.com/'+h,{headers:{'user-agent':'NOT-Comunidad-Bot'},signal:AbortSignal.timeout(10000)}).then(r=>r.json()).catch(()=>({}))).user;
   if(!d){await q(env,'UPDATE users SET tries=tries-1 WHERE id=?',id).run();return show('⚠️ I could not check that account. Check the username or try again later.',[back]);}
-  const err=!(d.followers>=MINFOL)?`You need ${MINFOL}+ followers.`:!new RegExp(code+'(?![0-9])').test(d.description||'')?`I can’t see ${code} in your bio.`:'';
+  const err=!(d.followers>=MINFOL)?`@${h} has ${d.followers??0} followers. You need ${MINFOL}+.`:!new RegExp(code+'(?![0-9])','i').test(d.description||'')?`I can’t see ${code} in the bio of @${h}. Save it, wait a few minutes and try again.`:'';
   if(err)return show('❌ '+err,[[btn('🔁 See instructions','x')],back]);
   return home(await verifyX(env,id,h)?`✅ X verified +${XPTS}`:'That account is already registered');}
  if(data==='daily'){const day=new Date().toISOString().slice(0,10),prev=new Date(Date.now()-864e5).toISOString().slice(0,10);
